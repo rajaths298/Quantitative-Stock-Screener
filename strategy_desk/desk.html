@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategy Desk</title>
+<style>
+  :root {
+    --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e;
+    --ink-muted: #898781; --hairline: #e1e0d9; --ring: rgba(11,11,11,0.10);
+    --good-text: #006300; --good: #0ca30c; --warn: #fab219; --bad: #d03b3b;
+    --good-tint: rgba(12,163,12,0.10); --warn-tint: rgba(250,178,25,0.16);
+    --bad-tint: rgba(208,59,59,0.10); --accent: #2a78d6; --accent-ink: #fff;
+    --hover-wash: rgba(11,11,11,0.035);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0d0d0d; --surface: #1a1a19; --ink: #fff; --ink-2: #c3c2b7;
+      --ink-muted: #898781; --hairline: #2c2c2a; --ring: rgba(255,255,255,0.10);
+      --good-text: #0ca30c; --bad: #e66767;
+      --good-tint: rgba(12,163,12,0.16); --warn-tint: rgba(250,178,25,0.14);
+      --bad-tint: rgba(230,103,103,0.16); --accent: #3987e5;
+      --hover-wash: rgba(255,255,255,0.045);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 48px; }
+
+  header.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 19px; font-weight: 650; margin: 0; }
+  .disclaimer { font-size: 12px; color: var(--ink-2); border: 1px solid var(--hairline);
+                border-radius: 999px; padding: 2px 10px; background: var(--surface); }
+  .spacer { flex: 1; }
+  .setting { display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
+             color: var(--ink-2); }
+  .setting input, .setting select {
+    font: inherit; color: var(--ink); background: var(--surface);
+    border: 1px solid var(--hairline); border-radius: 7px; padding: 4px 8px; width: 110px;
+  }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+           gap: 12px; margin: 16px 0; }
+  .tile { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px;
+          padding: 12px 14px 10px; }
+  .tile .label { font-size: 12px; color: var(--ink-2); }
+  .tile .value { font-size: 24px; font-weight: 600; margin-top: 2px; }
+  .tile .sub { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+  .tile.hero { border-color: var(--accent); }
+  .up { color: var(--good-text); } .down { color: var(--bad); }
+
+  .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px;
+          margin-bottom: 18px; overflow: hidden; }
+  .cardhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+              padding: 12px 14px; border-bottom: 1px solid var(--hairline); }
+  .cardhead h2 { font-size: 14px; font-weight: 650; margin: 0; }
+  .stamp { font-size: 12px; color: var(--ink-muted); }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 980px; }
+  thead th { text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-2);
+             padding: 9px 10px; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+  tbody td { padding: 8px 10px; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--hover-wash); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.ticker { font-weight: 650; }
+  .sub2 { display: block; color: var(--ink-muted); font-size: 11px; }
+  .sub2.up { color: var(--good-text); } .sub2.down { color: var(--bad); }
+
+  button { font: inherit; font-weight: 550; padding: 7px 14px; border-radius: 8px;
+           border: 1px solid var(--hairline); background: var(--surface); color: var(--ink);
+           cursor: pointer; }
+  button:hover { background: var(--hover-wash); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.primary:hover { filter: brightness(1.06); }
+  button:disabled { opacity: 0.55; cursor: default; }
+  .rowbtn { padding: 3px 9px; font-size: 12px; border-radius: 6px; }
+  .rowbtn.danger:hover { color: var(--bad); border-color: var(--bad); }
+
+  .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px;
+           font-weight: 650; padding: 2px 9px; border-radius: 999px; border: 1px solid transparent;
+           white-space: nowrap; }
+  .badge.sell { color: var(--bad); background: var(--bad-tint); border-color: var(--bad); }
+  .badge.hold { color: var(--good-text); background: var(--good-tint); border-color: var(--good); }
+  .badge.none { color: var(--ink-muted); border-color: var(--hairline); }
+  .badge.side { color: var(--ink-2); border-color: var(--hairline); }
+  .reason { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 2px; max-width: 230px; }
+
+  .risk { display: inline-flex; font-size: 12px; font-weight: 650; padding: 1px 7px;
+          border-radius: 6px; border: 1px solid; }
+  .risk.low { color: var(--good-text); border-color: var(--good); background: var(--good-tint); }
+  .risk.medium { color: var(--ink); border-color: var(--warn); background: var(--warn-tint); }
+  .risk.high { color: var(--bad); border-color: var(--bad); background: var(--bad-tint); }
+  .risk.unknown { color: var(--ink-muted); border-color: var(--hairline); }
+
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+  .dot.in { background: var(--good); } .dot.out { background: var(--ink-muted); }
+
+  .newtag { display: inline-block; font-size: 10px; font-weight: 700; color: var(--accent-ink);
+            background: var(--accent); border-radius: 4px; padding: 1px 5px; margin-left: 6px;
+            vertical-align: 2px; }
+  .whybtn { padding: 1px 8px; font-size: 12px; border-radius: 6px; }
+  tr.whyrow > td { background: var(--hover-wash); padding: 10px 14px 12px; }
+  .why-strat { margin: 4px 0 8px; }
+  .why-strat .sname { font-weight: 650; font-size: 13px; }
+  .why-strat .conds { margin: 2px 0 2px 12px; font-size: 12.5px; color: var(--ink-2); }
+  .why-strat .conds b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .why-strat .hist { margin-left: 12px; font-size: 11.5px; color: var(--ink-muted);
+                     font-variant-numeric: tabular-nums; }
+  .why-note { font-size: 11.5px; color: var(--ink-muted); border-top: 1px solid var(--hairline);
+              margin-top: 6px; padding-top: 6px; font-style: italic; }
+
+  .score { display: inline-flex; min-width: 34px; justify-content: center; font-size: 12px;
+           font-weight: 700; padding: 2px 7px; border-radius: 6px; border: 1px solid;
+           font-variant-numeric: tabular-nums; }
+  .score.hot { color: var(--good-text); border-color: var(--good); background: var(--good-tint); }
+  .score.warm { color: var(--ink); border-color: var(--warn); background: var(--warn-tint); }
+  .score.cool { color: var(--ink-muted); border-color: var(--hairline); }
+  .spec { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase;
+          padding: 1px 6px; border-radius: 4px; border: 1px solid; margin-left: 6px; }
+  .spec.confirmed { color: var(--good-text); border-color: var(--good); background: var(--good-tint); }
+  .spec.rumored { color: var(--ink); border-color: var(--warn); background: var(--warn-tint); }
+  .spec.speculative { color: var(--bad); border-color: var(--bad); background: var(--bad-tint); }
+  .spec.na { color: var(--ink-muted); border-color: var(--hairline); }
+  .why-list { margin: 2px 0 2px 12px; font-size: 12px; color: var(--ink-2); padding-left: 14px; }
+  .why-list li { margin: 1px 0; }
+
+  .empty { padding: 34px 16px; text-align: center; color: var(--ink-2); }
+  .warnline { font-size: 12px; color: var(--bad); margin: 6px 0; min-height: 1em; }
+  .mini { display: flex; gap: 18px; flex-wrap: wrap; padding: 10px 14px; font-size: 12px;
+          color: var(--ink-2); border-top: 1px solid var(--hairline); }
+  .mini b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  footer { margin-top: 8px; font-size: 12px; color: var(--ink-muted); line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Strategy Desk</h1>
+    <span class="disclaimer">Rule-based strategy output — not advice, not a prediction</span>
+    <span class="spacer"></span>
+    <label class="setting">Equity $
+      <input id="equity" type="number" min="0" step="1000"></label>
+    <label class="setting">Profile
+      <select id="profile"></select></label>
+  </header>
+
+  <section class="tiles" id="stats"></section>
+  <p class="warnline" id="warnline"></p>
+
+  <div class="card">
+    <div class="cardhead">
+      <h2>Today's picks — generated by the backtested ensemble</h2>
+      <span class="stamp" id="picksStamp">not generated yet</span>
+      <span class="spacer"></span>
+      <button id="genBtn" class="primary">Generate today's picks</button>
+    </div>
+    <p class="stamp" id="droppedLine" style="margin:8px 14px 0"></p>
+    <div class="scroll"><table><thead><tr>
+      <th></th><th>Ticker</th><th>Side</th><th class="num">Weight</th><th class="num">Last</th>
+      <th class="num">Init. stop</th><th>Risk</th><th class="num">Factor rank</th>
+      <th>Backing strategies</th><th class="num">Shares</th><th class="num">$ size</th><th></th>
+    </tr></thead><tbody id="picksBody"></tbody></table></div>
+    <div class="empty" id="picksEmpty">
+      Click <strong>Generate today's picks</strong> to run the strategy on current data
+      (takes up to a minute — it fetches the full universe and runs all 9 sub-strategies).
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="cardhead">
+      <h2>My watchlist — rated by the strategy's exit engine</h2>
+      <span class="stamp" id="ratedStamp">never rated</span>
+      <span class="spacer"></span>
+      <button id="rateBtn">Refresh ratings</button>
+    </div>
+    <div class="scroll"><table><thead><tr>
+      <th>Ticker</th><th>Entered</th><th class="num">Entry</th><th class="num">Shares</th>
+      <th class="num">Last</th><th class="num">P&amp;L</th><th class="num">Held</th>
+      <th class="num">Stop</th><th>Risk</th><th class="num">At risk</th>
+      <th>Rating</th><th></th>
+    </tr></thead><tbody id="watchBody"></tbody></table></div>
+    <div class="mini" id="watchTotals" hidden></div>
+    <div class="empty" id="watchEmpty">
+      Nothing here yet — generate picks above, then <strong>Add</strong> the ones you take.
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="cardhead">
+      <h2>Opportunity alerts — 1-7 day scanner (research signals, not recommendations)</h2>
+      <span class="stamp" id="scanStamp">never scanned</span>
+      <span class="spacer"></span>
+      <button id="scanBtn">Scan now</button>
+    </div>
+    <div class="scroll"><table><thead><tr>
+      <th></th><th>Ticker</th><th class="num">Score</th><th>Confidence</th>
+      <th>Catalyst</th><th>Source</th><th class="num">Price</th>
+      <th class="num">Stop / target</th><th class="num">Size</th><th>Window</th><th>Expires</th>
+    </tr></thead><tbody id="alertsBody"></tbody></table></div>
+    <p class="stamp" id="scanNote" style="margin:8px 14px"></p>
+    <div class="empty" id="alertsEmpty">
+      Click <strong>Scan now</strong> to score the universe (market features + news
+      catalysts) and surface anything above the alert threshold.
+    </div>
+  </div>
+
+  <footer>
+    <strong>Picks</strong> come from the walk-forward-validated swing ensemble (costs
+    modelled, out-of-sample stats above, Sharpe deflated for every configuration tried).
+    The default profile is <strong>aggressive</strong> (20-day horizon) — the
+    <strong>weekly</strong> profile (5-day hard time stop) is selectable above, but its
+    own 10-year backtest measured <em>worse</em> (turnover-driven cost drag), so treat
+    its numbers accordingly. <strong>▸ Why</strong> shows, per pick,
+    the trailing conditions that fired and that strategy's measured past behavior —
+    <em>evidence about the setup, never a claim that the price will rise</em>.
+    <strong>Ratings</strong> apply the strategy's own exit rules to your recorded
+    entries; SELL means a rule fired on trailing data. <strong>Risk</strong> is 20-day
+    volatility (LOW &lt;20% / MED / HIGH &gt;35%); <strong>at risk</strong> assumes the
+    stop fills at its level (gaps fill worse). A backtest is not a live result, picks
+    are rankings of trailing data, and none of this is financial advice. Data stays
+    local in <code>strategy_desk/data.json</code>.
+    <strong>Opportunity alerts</strong> score trailing market features plus news
+    catalysts (0–100) for a 1–7 trading-day window; catalysts are flagged
+    confirmed / rumored / speculative with source-credibility tiers, and each alert
+    lists its downside risks and the conditions that invalidate it. The score ranks
+    setups — it does not predict prices, and the headline/sentiment layer cannot be
+    backtested (no point-in-time news archive), so treat alerts as research leads
+    only. Alerts persist to <code>opportunity_alerts.json</code> (shared with the
+    <code>scan</code> CLI).
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+let state = null;
+
+const $ = (id) => document.getElementById(id);
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const fmtPct = (p, dp = 1) => (p >= 0 ? "+" : "") + (p * 100).toFixed(dp) + "%";
+const pct0 = (p) => (p * 100).toFixed(1) + "%";
+
+function riskChip(vol) {
+  if (vol == null) return `<span class="risk unknown">?</span>`;
+  const lvl = vol < 0.20 ? "low" : vol < 0.35 ? "medium" : "high";
+  const label = { low: "LOW", medium: "MED", high: "HIGH" }[lvl];
+  return `<span class="risk ${lvl}">${label}</span><span class="sub2">${(vol * 100).toFixed(0)}% vol</span>`;
+}
+
+/* ---------------- backtest stat tiles ---------------- */
+function renderStats() {
+  const p = state.picks;
+  const el = $("stats");
+  if (!p || !p.stats) { el.innerHTML = ""; return; }
+  const s = p.stats, spy = p.spy_stats;
+  const dsr = s.deflated_sharpe;
+  const tile = (label, value, sub, cls = "", extra = "") =>
+    `<div class="tile ${extra}"><div class="label">${label}</div>
+      <div class="value ${cls}">${value}</div><div class="sub">${sub}</div></div>`;
+  el.innerHTML =
+    tile("OOS CAGR", s.cagr == null ? "n/a" : fmtPct(s.cagr),
+         spy && spy.cagr != null ? `SPY same window: ${fmtPct(spy.cagr)}` : "walk-forward OOS",
+         s.cagr >= 0 ? "up" : "down") +
+    tile("Sharpe / Sortino", `${(s.sharpe ?? NaN).toFixed ? s.sharpe.toFixed(2) : "n/a"} / ${s.sortino != null ? s.sortino.toFixed(2) : "n/a"}`,
+         "net of costs") +
+    tile("Max drawdown", s.max_drawdown == null ? "n/a" : pct0(s.max_drawdown),
+         "out-of-sample", "down") +
+    tile("Deflated Sharpe", dsr == null ? "n/a" : dsr.toFixed(2),
+         `discounted for ~${p.n_trials} configs tried — ≤0.5 = plausibly overfit`,
+         dsr != null && dsr > 0.5 ? "up" : "down", "hero") +
+    tile("Profile", (p.profile || "?").toUpperCase(),
+         `target vol ${pct0(p.target_vol)} · scale ${p.vol_scale}x`);
+}
+
+/* ---------------- picks ---------------- */
+function statLine(key) {
+  const s = (state.picks && state.picks.strategy_stats || {})[key];
+  if (!s) return "";
+  const bits = [];
+  if (s.hit_rate != null) bits.push(`hit ${(s.hit_rate * 100).toFixed(0)}%`);
+  if (s.win_loss_ratio != null) bits.push(`W/L ${s.win_loss_ratio.toFixed(2)}`);
+  if (s.avg_holding_days != null) bits.push(`avg hold ${s.avg_holding_days.toFixed(1)}d`);
+  if (s.cagr != null) bits.push(`OOS CAGR ${fmtPct(s.cagr)}`);
+  if (s.sharpe != null) bits.push(`Sharpe ${s.sharpe.toFixed(2)}`);
+  if (s.deflated_sharpe != null) bits.push(`DSR ${s.deflated_sharpe.toFixed(2)}`);
+  return bits.join(" · ");
+}
+
+function whyRow(r) {
+  const ev = r.evidence || {};
+  const keys = Object.keys(ev);
+  const strat = keys.length ? keys.map((k) => {
+    const conds = Object.entries(ev[k])
+      .map(([c, v]) => `<div class="conds">${c}: <b>${v}</b></div>`).join("");
+    const hist = statLine(k);
+    return `<div class="why-strat"><span class="sname">${k}</span>${conds}` +
+           (hist ? `<div class="hist">this strategy historically: ${hist}</div>` : "") +
+           `</div>`;
+  }).join("") : `<div class="conds">No per-condition breakdown available for this signal.</div>`;
+  return `<tr class="whyrow" data-why="${r.ticker}" hidden><td colspan="12">${strat}
+    <div class="why-note">These are the trailing conditions that fired and this
+    setup's measured past behavior — evidence, not a prediction of what the price
+    will do.</div></td></tr>`;
+}
+
+function renderPicks() {
+  const p = state.picks;
+  const body = $("picksBody");
+  $("picksEmpty").hidden = !!(p && p.rows && p.rows.length);
+  $("picksStamp").textContent = p
+    ? `as of ${p.as_of} · generated ${new Date(p.generated_at).toLocaleString()}`
+    : "not generated yet";
+  $("droppedLine").textContent = (p && p.dropped && p.dropped.length)
+    ? `Dropped since ${p.prev_as_of || "last run"}: ${p.dropped.join(", ")}` : "";
+  if (!p || !p.rows) { body.innerHTML = ""; return; }
+  const equity = state.settings.equity || 100000;
+  const onList = new Set(state.watchlist.map((w) => w.ticker));
+  body.innerHTML = p.rows.map((r) => {
+    const dollars = Math.abs(r.weight) * equity;
+    const shares = r.last > 0 ? Math.floor(dollars / r.last) : 0;
+    const added = onList.has(r.ticker);
+    const hasWhy = r.evidence && Object.keys(r.evidence).length;
+    return `<tr>
+      <td>${hasWhy ? `<button class="whybtn" data-toggle="${r.ticker}" aria-expanded="false">▸ Why</button>` : ""}</td>
+      <td class="ticker">${r.ticker}${r.new_today ? '<span class="newtag">NEW</span>' : ""}</td>
+      <td><span class="badge side">${r.side}</span></td>
+      <td class="num">${(r.weight * 100).toFixed(2)}%</td>
+      <td class="num">${usd.format(r.last)}</td>
+      <td class="num">${r.init_stop == null ? "—" : usd.format(r.init_stop)}
+          <span class="sub2">2.5×ATR</span></td>
+      <td>${riskChip(r.vol_ann)}</td>
+      <td class="num">${r.factor_rank == null ? "—" : r.factor_rank.toFixed(2)}</td>
+      <td><span class="sub2" style="font-size:12px">${r.strategies || "—"}</span></td>
+      <td class="num">${shares}</td>
+      <td class="num">${usd0.format(dollars)}</td>
+      <td>${added
+        ? '<span class="sub2">on list</span>'
+        : `<button class="rowbtn" data-add="${r.ticker}" data-shares="${shares}">Add</button>`}</td>
+    </tr>` + whyRow(r);
+  }).join("");
+  if (p.rows.length === 0) {
+    body.innerHTML = `<tr><td colspan="12" class="empty">The strategy book is flat today — no entries signalled.</td></tr>`;
+  }
+  body.querySelectorAll("[data-add]").forEach((b) =>
+    b.onclick = () => addToWatch(b.dataset.add, Number(b.dataset.shares)));
+  body.querySelectorAll("[data-toggle]").forEach((b) => b.onclick = () => {
+    const row = body.querySelector(`tr.whyrow[data-why="${b.dataset.toggle}"]`);
+    if (!row) return;
+    row.hidden = !row.hidden;
+    b.textContent = row.hidden ? "▸ Why" : "▾ Why";
+    b.setAttribute("aria-expanded", String(!row.hidden));
+  });
+}
+
+/* ---------------- watchlist ---------------- */
+function ratingBadge(r) {
+  const reason = r.reason ? `<span class="reason">${r.reason}</span>` : "";
+  if (r.rating === "SELL") return `<span class="badge sell">▼ SELL</span>${reason}`;
+  if (r.rating === "HOLD") return `<span class="badge hold">● HOLD</span>${reason}`;
+  return `<span class="badge none">— not rated</span>${reason}`;
+}
+
+function renderWatch() {
+  const rows = state.watchlist;
+  const body = $("watchBody");
+  $("watchEmpty").hidden = rows.length > 0;
+  $("ratedStamp").textContent = state.ratings_at
+    ? "rated " + new Date(state.ratings_at).toLocaleString() : "never rated";
+  body.innerHTML = rows.map((r) => {
+    const pnl = r.gain_pct == null ? "—" :
+      `<span class="${r.gain_pct >= 0 ? "up" : "down"}">${fmtPct(r.gain_pct)}</span>` +
+      (r.gain_dollars == null ? "" :
+        `<span class="sub2 ${r.gain_pct >= 0 ? "up" : "down"}">${usd0.format(r.gain_dollars)}</span>`);
+    const held = r.days_held == null ? "—" :
+      `${r.days_held}d<span class="sub2">of ${r.time_stop_days}d max</span>`;
+    const stop = r.stop_level == null ? "—" :
+      `${usd.format(r.stop_level)}<span class="sub2">${r.stop_kind === "chandelier" ? "trailing" : "hard"}</span>`;
+    const inBook = r.in_book == null ? "" :
+      `<span class="dot ${r.in_book ? "in" : "out"}" title="${r.in_book ? "in" : "not in"} the strategy's current book"></span>`;
+    return `<tr>
+      <td class="ticker">${inBook}${r.ticker}</td>
+      <td>${r.entry_date || "—"}</td>
+      <td class="num">${usd.format(r.entry_price)}</td>
+      <td class="num">${r.shares}</td>
+      <td class="num">${r.last == null ? "—" : usd.format(r.last)}</td>
+      <td class="num">${pnl}</td>
+      <td class="num">${held}</td>
+      <td class="num">${stop}</td>
+      <td>${riskChip(r.vol_ann)}</td>
+      <td class="num">${r.dollars_at_risk == null ? "—" : usd0.format(r.dollars_at_risk)}</td>
+      <td>${ratingBadge(r)}</td>
+      <td><button class="rowbtn danger" data-del="${r.id}">Remove</button></td>
+    </tr>`;
+  }).join("");
+  body.querySelectorAll("[data-del]").forEach((b) => b.onclick = () => removeEntry(b.dataset.del));
+
+  const t = state.totals;
+  const totals = $("watchTotals");
+  if (rows.length && t) {
+    totals.hidden = false;
+    totals.innerHTML =
+      `<span>Value <b>${usd0.format(t.value)}</b></span>` +
+      `<span>P&amp;L <b class="${t.gain >= 0 ? "up" : "down"}">${usd0.format(t.gain)}${t.gain_pct != null ? " (" + fmtPct(t.gain_pct) + ")" : ""}</b></span>` +
+      `<span>At risk to stops <b>${usd0.format(t.at_risk)}</b>${t.at_risk_pct != null ? " (" + pct0(t.at_risk_pct) + ")" : ""}</span>` +
+      `<span>SELL ratings <b class="${t.n_sell ? "down" : ""}">${t.n_sell}/${t.n}</b></span>`;
+  } else {
+    totals.hidden = true;
+  }
+}
+
+/* ---------------- opportunity alerts ---------------- */
+function scoreChip(s) {
+  const band = s >= 85 ? "hot" : s >= 70 ? "warm" : "cool";
+  return `<span class="score ${band}">${Math.round(s)}</span>`;
+}
+function specBadge(s) {
+  const cls = ["confirmed", "rumored", "speculative"].includes(s) ? s : "na";
+  return `<span class="spec ${cls}">${s || "n/a"}</span>`;
+}
+function confBadge(c) {
+  const cls = c === "high" ? "hold" : c === "low" ? "none" : "side";
+  return `<span class="badge ${cls}">${(c || "?").toUpperCase()}</span>`;
+}
+
+function alertWhyRow(a) {
+  const lines = Object.entries(a.explanation || {})
+    .map(([k, v]) => `<div class="conds">${k}: <b>${v}</b></div>`).join("");
+  const list = (title, items) => (items && items.length)
+    ? `<div class="why-strat"><span class="sname">${title}</span>
+       <ul class="why-list">${items.map((x) => `<li>${x}</li>`).join("")}</ul></div>` : "";
+  const lv = a.key_levels || {};
+  const levels = `<div class="conds">levels: support <b>${lv.support_20d ?? "—"}</b> ·
+    resistance <b>${lv.resistance_20d ?? "—"}</b> · sma20 <b>${lv.sma20 ?? "—"}</b> ·
+    sma50 <b>${lv.sma50 ?? "—"}</b> · 52w high <b>${lv.high_52w ?? "—"}</b></div>`;
+  return `<tr class="whyrow" data-awhy="${a.id}" hidden><td colspan="11">
+    <div class="why-strat"><span class="sname">score breakdown</span>${lines}</div>
+    ${levels}
+    ${list("downside risks", a.downside_risks)}
+    ${list("signal invalidated by", a.invalidation)}
+    <div class="why-note">${a.banner || "Research signal — not a prediction, not advice."}</div>
+  </td></tr>`;
+}
+
+function renderAlerts() {
+  const scan = state.scan;
+  const body = $("alertsBody");
+  const rows = (scan && scan.alerts) || [];
+  $("alertsEmpty").hidden = !!(scan);
+  $("scanStamp").textContent = scan
+    ? `as of ${scan.as_of} · scanned ${new Date(scan.generated_at).toLocaleString()}`
+      + (scan.offline ? " · offline/synthetic" : "")
+    : "never scanned";
+  const note = $("scanNote");
+  if (!scan) { body.innerHTML = ""; note.textContent = ""; return; }
+  const bits = [];
+  if (!rows.length) bits.push("Nothing crossed the threshold — a valid result.");
+  const skipped = Object.keys(scan.skipped_illiquid || {});
+  if (skipped.length) bits.push(`Excluded as illiquid: ${skipped.join(", ")}.`);
+  const supp = (scan.suppressed || []).map((s) => s.ticker);
+  if (supp.length) bits.push(`Duplicates suppressed: ${supp.join(", ")}.`);
+  note.textContent = bits.join(" ");
+  body.innerHTML = rows.map((a) => `<tr>
+      <td><button class="whybtn" data-atoggle="${a.id}" aria-expanded="false">▸ Why</button></td>
+      <td class="ticker">${a.ticker}${specBadge(a.speculation)}</td>
+      <td class="num">${scoreChip(a.score)}</td>
+      <td>${confBadge(a.confidence)}</td>
+      <td><span class="sub2" style="font-size:12px">[${a.catalyst_type}] ${a.headline}</span></td>
+      <td>${a.source || "—"}<span class="sub2">${a.published_at || ""}</span></td>
+      <td class="num">${usd.format(a.current_price)}</td>
+      <td class="num">${a.suggested_stop == null ? "—" : usd.format(a.suggested_stop)}
+          <span class="sub2">${a.profit_target == null ? "no target" : "target " + usd.format(a.profit_target)}</span></td>
+      <td class="num">${(a.suggested_weight * 100).toFixed(1)}%
+          <span class="sub2">${usd0.format(a.suggested_dollars)}</span></td>
+      <td><span class="sub2" style="font-size:12px">${a.catalyst_window}</span></td>
+      <td>${a.expires_at}</td>
+    </tr>` + alertWhyRow(a)).join("");
+  body.querySelectorAll("[data-atoggle]").forEach((b) => b.onclick = () => {
+    const row = body.querySelector(`tr.whyrow[data-awhy="${b.dataset.atoggle}"]`);
+    if (!row) return;
+    row.hidden = !row.hidden;
+    b.textContent = row.hidden ? "▸ Why" : "▾ Why";
+    b.setAttribute("aria-expanded", String(!row.hidden));
+  });
+}
+
+async function scanNow() {
+  const btn = $("scanBtn");
+  btn.disabled = true; btn.textContent = "Scanning… (fetches prices + news)";
+  $("warnline").textContent = "";
+  try { state = await post("/api/scan"); render(); }
+  catch (e) { $("warnline").textContent = "Scan failed: " + e.message; }
+  finally { btn.disabled = false; btn.textContent = "Scan now"; }
+}
+
+function render() {
+  renderStats();
+  renderPicks();
+  renderWatch();
+  renderAlerts();
+  $("equity").value = state.settings.equity;
+  const sel = $("profile");
+  sel.innerHTML = state.profiles.map((p) =>
+    `<option value="${p}" ${((state.settings.profile || state.default_profile) === p) ? "selected" : ""}>${p}</option>`).join("");
+}
+
+/* ---------------- API ---------------- */
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || res.statusText);
+  return body;
+}
+const post = (path, obj) => api(path, {
+  method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(obj || {}),
+});
+
+async function load() { state = await api("/api/state"); render(); }
+
+async function generate() {
+  const btn = $("genBtn");
+  btn.disabled = true; btn.textContent = "Running strategy… (up to a minute)";
+  $("warnline").textContent = "";
+  try { state = await post("/api/generate"); render(); }
+  catch (e) { $("warnline").textContent = "Generate failed: " + e.message; }
+  finally { btn.disabled = false; btn.textContent = "Generate today's picks"; }
+}
+
+async function addToWatch(ticker, shares) {
+  const answer = prompt(`Shares of ${ticker} to record? (entry = today's pick price)`, shares);
+  if (answer === null) return;
+  try { state = await post("/api/watch", { ticker, shares: Number(answer) }); render(); refreshRatings(); }
+  catch (e) { $("warnline").textContent = e.message; }
+}
+
+async function refreshRatings() {
+  const btn = $("rateBtn");
+  btn.disabled = true; btn.textContent = "Rating…";
+  try { state = await post("/api/refresh"); render(); }
+  catch (e) { $("warnline").textContent = "Rating failed: " + e.message; }
+  finally { btn.disabled = false; btn.textContent = "Refresh ratings"; }
+}
+
+async function removeEntry(id) {
+  const entry = state.watchlist.find((w) => w.id === id);
+  if (!entry || !confirm(`Remove ${entry.ticker} from the watchlist?`)) return;
+  state = await post("/api/remove", { id }); render();
+}
+
+$("genBtn").onclick = generate;
+$("rateBtn").onclick = refreshRatings;
+$("scanBtn").onclick = scanNow;
+$("equity").onchange = async () => {
+  state = await post("/api/settings", { equity: Number($("equity").value) }); render();
+};
+$("profile").onchange = async () => {
+  state = await post("/api/settings", { profile: $("profile").value }); render();
+  $("warnline").textContent = "Profile changed — regenerate picks to apply it.";
+};
+
+load().then(() => { if (state.watchlist.length) refreshRatings(); });
+</script>
+</body>
+</html>

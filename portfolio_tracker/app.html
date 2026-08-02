@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portfolio watchlist</title>
+<style>
+  :root {
+    --page:        #f9f9f7;
+    --surface:     #fcfcfb;
+    --ink:         #0b0b0b;
+    --ink-2:       #52514e;
+    --ink-muted:   #898781;
+    --hairline:    #e1e0d9;
+    --ring:        rgba(11,11,11,0.10);
+    --good-text:   #006300;   /* delta up / HOLD text on light */
+    --good:        #0ca30c;
+    --warn:        #fab219;   /* medium risk */
+    --bad:         #d03b3b;   /* critical: SELL / losses / high risk */
+    --good-tint:   rgba(12,163,12,0.10);
+    --warn-tint:   rgba(250,178,25,0.16);
+    --bad-tint:    rgba(208,59,59,0.10);
+    --accent:      #2a78d6;
+    --accent-ink:  #ffffff;
+    --hover-wash:  rgba(11,11,11,0.035);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page:        #0d0d0d;
+      --surface:     #1a1a19;
+      --ink:         #ffffff;
+      --ink-2:       #c3c2b7;
+      --ink-muted:   #898781;
+      --hairline:    #2c2c2a;
+      --ring:        rgba(255,255,255,0.10);
+      --good-text:   #0ca30c;
+      --good:        #0ca30c;
+      --warn:        #fab219;
+      --bad:         #e66767;
+      --good-tint:   rgba(12,163,12,0.16);
+      --warn-tint:   rgba(250,178,25,0.14);
+      --bad-tint:    rgba(230,103,103,0.16);
+      --accent:      #3987e5;
+      --accent-ink:  #ffffff;
+      --hover-wash:  rgba(255,255,255,0.045);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--ink);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 48px; }
+
+  header.top { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 19px; font-weight: 650; margin: 0; }
+  .disclaimer {
+    font-size: 12px; color: var(--ink-2); border: 1px solid var(--hairline);
+    border-radius: 999px; padding: 2px 10px; background: var(--surface);
+  }
+
+  /* ---- stat tiles -------------------------------------------------------- */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+           gap: 12px; margin: 18px 0 16px; }
+  .tile { background: var(--surface); border: 1px solid var(--ring);
+          border-radius: 10px; padding: 14px 16px 12px; }
+  .tile .label { font-size: 12px; color: var(--ink-2); }
+  .tile .value { font-size: 28px; font-weight: 600; margin-top: 2px; letter-spacing: -0.01em; }
+  .tile .delta { font-size: 13px; margin-top: 2px; font-weight: 550; }
+  .tile .sub   { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+  .up   { color: var(--good-text); }
+  .down { color: var(--bad); }
+
+  /* ---- controls ---------------------------------------------------------- */
+  .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  input[type="search"] {
+    flex: 1 1 220px; max-width: 320px; padding: 7px 12px; font: inherit;
+    color: var(--ink); background: var(--surface);
+    border: 1px solid var(--hairline); border-radius: 8px; outline: none;
+  }
+  input[type="search"]:focus { border-color: var(--accent); }
+  .spacer { flex: 1; }
+  .stamp { font-size: 12px; color: var(--ink-muted); }
+  button {
+    font: inherit; font-weight: 550; padding: 7px 14px; border-radius: 8px;
+    border: 1px solid var(--hairline); background: var(--surface); color: var(--ink);
+    cursor: pointer;
+  }
+  button:hover { background: var(--hover-wash); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  button.primary:hover { filter: brightness(1.06); }
+  button:disabled { opacity: 0.55; cursor: default; }
+  .warnline { font-size: 12px; color: var(--bad); margin: 0 0 8px; min-height: 1em; }
+
+  /* ---- table ------------------------------------------------------------- */
+  .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px;
+          overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 1080px; }
+  thead th {
+    text-align: left; font-size: 12px; font-weight: 600; color: var(--ink-2);
+    padding: 10px 10px; border-bottom: 1px solid var(--hairline);
+    cursor: pointer; user-select: none; white-space: nowrap; background: var(--surface);
+  }
+  thead th .dir { color: var(--ink-muted); font-size: 10px; margin-left: 3px; }
+  tbody td { padding: 9px 10px; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: var(--hover-wash); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.ticker { font-weight: 650; }
+  td.name { color: var(--ink-2); max-width: 170px; overflow: hidden;
+            text-overflow: ellipsis; white-space: nowrap; }
+  .sub2 { display: block; color: var(--ink-muted); font-size: 11px; }
+  .sub2.up { color: var(--good-text); } .sub2.down { color: var(--bad); }
+  .sugg { color: var(--ink-muted); font-size: 11px; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 650; padding: 2px 9px; border-radius: 999px;
+    border: 1px solid transparent; white-space: nowrap;
+  }
+  .badge.sell  { color: var(--bad); background: var(--bad-tint); border-color: var(--bad); }
+  .badge.hold  { color: var(--good-text); background: var(--good-tint); border-color: var(--good); }
+  .badge.alert { color: var(--bad); background: var(--bad-tint); border-color: var(--bad); }
+  .badge.watch { color: var(--ink-2); border-color: var(--hairline); }
+  .badge.none  { color: var(--ink-muted); border-color: var(--hairline); }
+  .reason { display: block; font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+
+  .risk { display: inline-flex; align-items: center; gap: 5px; font-size: 12px;
+          font-weight: 650; padding: 2px 8px; border-radius: 6px; border: 1px solid; }
+  .risk.low    { color: var(--good-text); border-color: var(--good); background: var(--good-tint); }
+  .risk.medium { color: var(--ink); border-color: var(--warn); background: var(--warn-tint); }
+  .risk.high   { color: var(--bad); border-color: var(--bad); background: var(--bad-tint); }
+  .risk.unknown{ color: var(--ink-muted); border-color: var(--hairline); }
+
+  .rowbtn { padding: 3px 8px; font-size: 12px; border-radius: 6px; margin-left: 4px; }
+  .rowbtn.danger:hover { color: var(--bad); border-color: var(--bad); }
+
+  .empty { padding: 40px 16px; text-align: center; color: var(--ink-2); }
+
+  /* ---- dialog ------------------------------------------------------------ */
+  dialog {
+    border: 1px solid var(--ring); border-radius: 12px; background: var(--surface);
+    color: var(--ink); padding: 20px 22px; width: min(460px, 92vw);
+  }
+  dialog::backdrop { background: rgba(0,0,0,0.35); }
+  dialog h2 { margin: 0 0 12px; font-size: 16px; }
+  .field { margin-bottom: 10px; }
+  .field label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 3px; }
+  .field input {
+    width: 100%; padding: 7px 10px; font: inherit; color: var(--ink);
+    background: var(--page); border: 1px solid var(--hairline); border-radius: 7px; outline: none;
+  }
+  .field input:focus { border-color: var(--accent); }
+  .field .hint { font-size: 11px; color: var(--ink-muted); margin-top: 2px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .formerr { color: var(--bad); font-size: 12px; min-height: 1em; margin-top: 4px; }
+
+  footer { margin-top: 18px; font-size: 12px; color: var(--ink-muted); line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Portfolio watchlist</h1>
+    <span class="disclaimer">Rule-based alerts from your thresholds — not financial advice</span>
+  </header>
+
+  <section class="tiles" id="tiles"></section>
+
+  <div class="controls">
+    <input id="search" type="search" placeholder="Filter by ticker or name…" aria-label="Filter holdings">
+    <span class="spacer"></span>
+    <span class="stamp" id="stamp">Never refreshed</span>
+    <button id="refreshBtn">Refresh prices</button>
+    <button id="addBtn" class="primary">+ Add</button>
+  </div>
+  <p class="warnline" id="warnline"></p>
+
+  <div class="card">
+    <table aria-label="Holdings">
+      <thead><tr id="headrow"></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="empty" id="empty" hidden>
+      Nothing here yet — click <strong>+ Add</strong> to add a holding, or add a name
+      with quantity 0 to just <em>watch</em> it.
+    </div>
+  </div>
+
+  <footer>
+    <strong>Flags</strong>: SELL/ALERT when the current price is at/above your target or
+    at/below your stop; HOLD/WATCH otherwise — computed only from the thresholds you set.
+    <strong>Risk</strong> is 20-day volatility bucketed low &lt;20% / medium / high &gt;35%
+    (a description of movement, not a prediction). A stop marked <em>sugg.</em> is
+    2.5×ATR below the current price — a volatility-scaled suggestion you can adopt by
+    editing the row. <strong>At risk</strong> assumes every stop fills exactly at its
+    level; real fills gap worse. None of this is financial advice. Prices via Yahoo
+    Finance, possibly delayed. Data stays local in <code>portfolio_tracker/data.json</code>.
+  </footer>
+</div>
+
+<dialog id="dlg">
+  <h2 id="dlgTitle">Add to watchlist</h2>
+  <form id="form" method="dialog" novalidate>
+    <div class="grid2">
+      <div class="field"><label for="f_ticker">Ticker *</label>
+        <input id="f_ticker" autocomplete="off" placeholder="AAPL" required></div>
+      <div class="field"><label for="f_name">Name *</label>
+        <input id="f_name" autocomplete="off" placeholder="Apple Inc." required></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label for="f_qty">Quantity</label>
+        <input id="f_qty" type="number" min="0" step="any" placeholder="0">
+        <div class="hint">0 or blank = watch only (no position)</div></div>
+      <div class="field"><label for="f_buy">Buy price</label>
+        <input id="f_buy" type="number" min="0" step="any" placeholder="150.00">
+        <div class="hint">Required when quantity &gt; 0</div></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label for="f_target">Target / alert price *</label>
+        <input id="f_target" type="number" min="0" step="any" placeholder="200.00" required></div>
+      <div class="field"><label for="f_stop">Stop-loss price</label>
+        <input id="f_stop" type="number" min="0" step="any" placeholder="optional">
+        <div class="hint">Blank = use the ATR suggestion for display</div></div>
+    </div>
+    <div class="formerr" id="formerr"></div>
+    <div class="dlg-actions">
+      <button type="button" id="cancelBtn">Cancel</button>
+      <button type="submit" class="primary" id="saveBtn">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+
+/* ---------------- state ---------------- */
+let rows = [];
+let totalsData = null;
+let lastRefreshed = null;
+let sortKey = "ticker", sortDir = 1;
+let editingId = null;
+
+const $ = (id) => document.getElementById(id);
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+
+const fmtQty = (q) => Number(q).toLocaleString("en-US", { maximumFractionDigits: 4 });
+const fmtPct = (p) => (p >= 0 ? "+" : "") + (p * 100).toFixed(2) + "%";
+const fmtSigned = (d) => (d >= 0 ? "+" : "−") + usd.format(Math.abs(d));
+
+const COLS = [
+  { key: "ticker",          label: "Ticker" },
+  { key: "name",            label: "Name" },
+  { key: "qty",             label: "Qty",      num: true },
+  { key: "buy_price",       label: "Buy",      num: true },
+  { key: "current_price",   label: "Current",  num: true },
+  { key: "gain_dollars",    label: "Gain/loss",num: true },
+  { key: "target_price",    label: "Target",   num: true },
+  { key: "effective_stop",  label: "Stop",     num: true },
+  { key: "vol_ann",         label: "Risk" },
+  { key: "dollars_at_risk", label: "At risk",  num: true },
+  { key: "flag",            label: "Flag" },
+  { key: "_actions",        label: "" },
+];
+
+/* ---------------- rendering ---------------- */
+function renderTiles() {
+  const t = totalsData;
+  const el = $("tiles");
+  if (!t) { el.innerHTML = ""; return; }
+  const gl = t.total_gain_dollars;
+  const dir = gl >= 0 ? "up" : "down";
+  const arrow = gl >= 0 ? "▲" : "▼";
+  const pct = t.total_gain_pct == null ? "—" : fmtPct(t.total_gain_pct);
+  const priced = t.n_priced < t.n_owned
+    ? `${t.n_priced} of ${t.n_owned} priced — unpriced at cost` : "all priced";
+  const riskPct = t.at_risk_pct == null ? "" : ` (${(t.at_risk_pct * 100).toFixed(1)}% of value)`;
+  el.innerHTML = `
+    <div class="tile"><div class="label">Total value</div>
+      <div class="value">${usd0.format(t.total_value)}</div>
+      <div class="sub">cost basis ${usd0.format(t.total_cost)}</div></div>
+    <div class="tile"><div class="label">Total gain/loss</div>
+      <div class="value ${dir}">${fmtSigned(gl)}</div>
+      <div class="delta ${dir}">${arrow} ${pct} vs cost</div></div>
+    <div class="tile"><div class="label">At risk to stops</div>
+      <div class="value">${usd0.format(t.total_at_risk)}</div>
+      <div class="sub">if every stop fills at its level${riskPct}</div></div>
+    <div class="tile"><div class="label">Holdings</div>
+      <div class="value">${t.n_owned}<span style="font-size:15px;color:var(--ink-muted)"> +${t.n_watch} watching</span></div>
+      <div class="sub">${t.n_owned ? priced : "—"}</div></div>`;
+}
+
+function renderHead() {
+  $("headrow").innerHTML = COLS.map((c) => {
+    const dir = c.key === sortKey ? (sortDir === 1 ? "▲" : "▼") : "";
+    const cls = c.num ? ' class="num"' : "";
+    const aria = c.key === sortKey ? ` aria-sort="${sortDir === 1 ? "ascending" : "descending"}"` : "";
+    return `<th${cls}${aria} data-key="${c.key}">${c.label}<span class="dir">${dir}</span></th>`;
+  }).join("");
+  for (const th of $("headrow").children) {
+    const key = th.dataset.key;
+    if (key === "_actions") { th.style.cursor = "default"; continue; }
+    th.onclick = () => {
+      if (sortKey === key) sortDir = -sortDir; else { sortKey = key; sortDir = 1; }
+      render();
+    };
+  }
+}
+
+function sortedFiltered() {
+  const q = $("search").value.trim().toLowerCase();
+  let out = rows.filter((r) => !q ||
+    r.ticker.toLowerCase().includes(q) || r.name.toLowerCase().includes(q));
+  out.sort((a, b) => {
+    let va = a[sortKey], vb = b[sortKey];
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    if (typeof va === "string") { va = va.toLowerCase(); vb = String(vb).toLowerCase(); }
+    return (va < vb ? -1 : va > vb ? 1 : 0) * sortDir;
+  });
+  return out;
+}
+
+function badge(r) {
+  const reason = r.flag_reason ? `<span class="reason">${r.flag_reason}</span>` : "";
+  if (r.flag === "SELL")  return `<span class="badge sell">▼ SELL</span>${reason}`;
+  if (r.flag === "ALERT") return `<span class="badge alert">⚑ ALERT</span>${reason}`;
+  if (r.flag === "HOLD")  return `<span class="badge hold">● HOLD</span>`;
+  if (r.flag === "WATCH") return `<span class="badge watch">◌ WATCH</span>`;
+  return `<span class="badge none">— no quote</span>`;
+}
+
+function riskChip(r) {
+  if (!r.risk_level) return `<span class="risk unknown">?</span>`;
+  const label = { low: "LOW", medium: "MED", high: "HIGH" }[r.risk_level];
+  const vol = r.vol_ann == null ? "" :
+    `<span class="sub2">${(r.vol_ann * 100).toFixed(0)}% vol</span>`;
+  return `<span class="risk ${r.risk_level}">${label}</span>${vol}`;
+}
+
+function currentCell(r) {
+  if (r.current_price == null) return "—";
+  const day = r.day_change_pct == null ? "" :
+    `<span class="sub2 ${r.day_change_pct >= 0 ? "up" : "down"}">${fmtPct(r.day_change_pct)} today</span>`;
+  return `${usd.format(r.current_price)}${day}`;
+}
+
+function gainCell(r) {
+  if (r.gain_dollars == null) return `<span class="sub2">${r.watch_only ? "watching" : "—"}</span>`;
+  const dir = r.gain_dollars >= 0 ? "up" : "down";
+  return `<span class="${dir}">${fmtSigned(r.gain_dollars)}</span>` +
+         `<span class="sub2 ${dir}">${fmtPct(r.gain_pct)}</span>`;
+}
+
+function stopCell(r) {
+  if (r.effective_stop == null) return "—";
+  const marker = r.stop_is_suggested ? ` <span class="sugg">sugg.</span>` : "";
+  const dist = r.stop_distance_pct == null ? "" :
+    `<span class="sub2">${(r.stop_distance_pct * 100).toFixed(1)}% below</span>`;
+  return `${usd.format(r.effective_stop)}${marker}${dist}`;
+}
+
+function render() {
+  renderTiles();
+  renderHead();
+  const body = $("tbody");
+  const view = sortedFiltered();
+  $("empty").hidden = rows.length > 0;
+  body.innerHTML = view.map((r) => `
+    <tr>
+      <td class="ticker">${r.ticker}</td>
+      <td class="name" title="${r.name}">${r.name}</td>
+      <td class="num">${r.watch_only ? '<span class="sub2">watch</span>' : fmtQty(r.qty)}</td>
+      <td class="num">${r.buy_price > 0 ? usd.format(r.buy_price) : "—"}</td>
+      <td class="num">${currentCell(r)}</td>
+      <td class="num">${gainCell(r)}</td>
+      <td class="num">${usd.format(r.target_price)}</td>
+      <td class="num">${stopCell(r)}</td>
+      <td>${riskChip(r)}</td>
+      <td class="num">${r.dollars_at_risk == null ? "—" : usd0.format(r.dollars_at_risk)}</td>
+      <td>${badge(r)}</td>
+      <td class="num" style="white-space:nowrap">
+        <button class="rowbtn" data-edit="${r.id}">Edit</button>
+        <button class="rowbtn danger" data-del="${r.id}">Del</button>
+      </td>
+    </tr>`).join("");
+  $("stamp").textContent = lastRefreshed
+    ? "Last refreshed " + new Date(lastRefreshed).toLocaleString()
+    : "Never refreshed";
+  body.querySelectorAll("[data-edit]").forEach((b) => b.onclick = () => openEdit(b.dataset.edit));
+  body.querySelectorAll("[data-del]").forEach((b) => b.onclick = () => del(b.dataset.del));
+}
+
+/* ---------------- server sync ---------------- */
+function applyPayload(p) {
+  rows = p.holdings; totalsData = p.totals; lastRefreshed = p.last_refreshed;
+  const fails = p.fetch_failures || [];
+  $("warnline").textContent = fails.length
+    ? `No quote for: ${fails.join(", ")} — showing last known data where available.` : "";
+  render();
+}
+
+async function api(path, opts) {
+  const res = await fetch(path, opts);
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || res.statusText);
+  return body;
+}
+
+async function loadPortfolio() { applyPayload(await api("/api/portfolio")); }
+
+async function refresh() {
+  const btn = $("refreshBtn");
+  btn.disabled = true; btn.textContent = "Refreshing…";
+  try { applyPayload(await api("/api/refresh", { method: "POST" })); }
+  catch (e) { $("warnline").textContent = "Refresh failed: " + e.message; }
+  finally { btn.disabled = false; btn.textContent = "Refresh prices"; }
+}
+
+async function saveHoldings(list) {
+  applyPayload(await api("/api/holdings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(list),
+  }));
+}
+
+/* ---------------- add / edit / delete ---------------- */
+function bare(r) {
+  return { id: r.id, ticker: r.ticker, name: r.name, qty: r.qty,
+           buy_price: r.buy_price, target_price: r.target_price, stop_price: r.stop_price };
+}
+
+function openAdd() {
+  editingId = null;
+  $("dlgTitle").textContent = "Add to watchlist";
+  $("form").reset(); $("formerr").textContent = "";
+  $("dlg").showModal(); $("f_ticker").focus();
+}
+
+function openEdit(id) {
+  const r = rows.find((x) => x.id === id);
+  if (!r) return;
+  editingId = id;
+  $("dlgTitle").textContent = "Edit " + r.ticker;
+  $("f_ticker").value = r.ticker; $("f_name").value = r.name;
+  $("f_qty").value = r.qty || ""; $("f_buy").value = r.buy_price || "";
+  $("f_target").value = r.target_price;
+  $("f_stop").value = r.stop_price == null ? "" : r.stop_price;
+  $("formerr").textContent = "";
+  $("dlg").showModal();
+}
+
+async function del(id) {
+  const r = rows.find((x) => x.id === id);
+  if (!r || !confirm(`Delete ${r.ticker} (${r.name}) from your list?`)) return;
+  await saveHoldings(rows.filter((x) => x.id !== id).map(bare));
+}
+
+$("form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const num = (id) => { const v = $(id).value.trim(); return v === "" ? null : Number(v); };
+  const qty = num("f_qty") || 0;
+  const buy = num("f_buy") || 0;
+  const item = {
+    id: editingId || (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)),
+    ticker: $("f_ticker").value.trim().toUpperCase(),
+    name: $("f_name").value.trim(),
+    qty, buy_price: buy,
+    target_price: num("f_target"), stop_price: num("f_stop"),
+  };
+  if (!item.ticker || !item.name) { $("formerr").textContent = "Ticker and name are required."; return; }
+  if (qty < 0 || buy < 0) { $("formerr").textContent = "Quantity and buy price cannot be negative."; return; }
+  if (qty > 0 && !(buy > 0)) { $("formerr").textContent = "A buy price is required when quantity > 0."; return; }
+  if (!(item.target_price > 0)) { $("formerr").textContent = "Target / alert price must be a positive number."; return; }
+  if (item.stop_price !== null && !(item.stop_price > 0)) {
+    $("formerr").textContent = "Stop-loss must be a positive number (or blank)."; return;
+  }
+  const list = editingId
+    ? rows.map((r) => (r.id === editingId ? item : bare(r)))
+    : [...rows.map(bare), item];
+  try {
+    await saveHoldings(list);
+    $("dlg").close();
+    if (!editingId) refresh();
+  } catch (e) { $("formerr").textContent = e.message; }
+};
+
+/* ---------------- wire-up ---------------- */
+$("addBtn").onclick = openAdd;
+$("cancelBtn").onclick = () => $("dlg").close();
+$("refreshBtn").onclick = refresh;
+$("search").oninput = render;
+
+loadPortfolio().then(refresh);
+</script>
+</body>
+</html>

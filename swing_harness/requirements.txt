@@ -1,0 +1,16 @@
+# Core runtime + test dependencies for swing_harness.
+# Version ranges keep compatibility with Python 3.9+ (the interpreter available in the
+# target environment). 3.11+ is recommended but not required.
+pandas>=2.0,<2.3
+numpy>=1.24,<2.1
+scipy>=1.10,<1.14
+yfinance>=0.2.40
+pytest>=7.4
+
+# ---------------------------------------------------------------------------
+# OPTIONAL enhancements. The harness runs fully on price data alone without these;
+# each degrades gracefully when the library or API key is absent.
+#   statsmodels>=0.14   # Engle-Granger/Johansen cointegration for the pairs strategy
+#                       # (a numpy OLS + ADF fallback is used when it is not installed)
+# News overlay reads API keys from the environment (NEWSAPI_KEY / FINNHUB_KEY /
+# ALPHAVANTAGE_KEY); with none set, the overlay is a clean no-op.

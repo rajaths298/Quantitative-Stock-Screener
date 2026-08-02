@@ -1,0 +1,14 @@
+# Shared runtime + test dependencies for both projects in this workspace
+# (quant_screener and swing_harness). Ranges stay compatible with Python 3.9+
+# (3.11+ recommended).
+pandas>=2.0,<2.3
+numpy>=1.24,<2.1
+scipy>=1.10,<1.14
+yfinance>=0.2.40
+pytest>=7.4
+
+# Optional (swing_harness degrades gracefully without it):
+#   statsmodels>=0.14   # Engle-Granger cointegration for the pairs strategy;
+#                       # a numpy OLS fallback is used when absent.
+# The news overlay reads NEWSAPI_KEY / FINNHUB_KEY / ALPHAVANTAGE_KEY from the
+# environment; with none set it is a clean no-op.
